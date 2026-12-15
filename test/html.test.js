@@ -6,6 +6,32 @@ import { read, load } from './load.js';
 
 const html = read('index.html');
 const app = read('js/app.js');
+
+test('変換前の編集では片側だけ消し、言語切替で再計算しない', async () => {
+  const vm = await import('node:vm');
+  const elements = {};
+  const get = id => elements[id] ??= {
+    textContent: 'old', classList: { remove() {} },
+    removeAttribute(key) { this.removed = key; },
+    replaceChildren() { this.textContent = ''; },
+    addEventListener(key, fn) { this[key] = fn; }
+  };
+  const context = vm.createContext({ $: get, activeTab: 'convert', G: { MAX_BITS: 8 }, t: () => '' });
+  const calls = [];
+  vm.runInContext(app.slice(app.indexOf('const CONV ='), app.indexOf('const refl =')), context);
+  context.runConvert = direction => calls.push(direction);
+  context.initConvert();
+  assert.deepEqual(calls, [true, false]);
+  get('binIn').input();
+  for (const id of ['grayOut2', 'toGrayValue', 'binaryToGraySteps']) assert.equal(get(id).textContent, '');
+  assert.equal(get('binIn').removed, 'aria-invalid');
+  assert.equal(get('binOut2').textContent, 'old');
+  context.renderConvertTexts();
+  assert.deepEqual(calls, [true, false, false]);
+  get('grayIn').input();
+  context.renderConvertTexts();
+  assert.deepEqual(calls, [true, false, false]);
+});
 const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 const ja = load('js/messages.js').GrayMessages.DICTS.ja;
 
