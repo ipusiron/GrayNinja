@@ -734,9 +734,21 @@
     true: { input: 'binIn', out: 'grayOut2', value: 'toGrayValue', steps: 'binaryToGraySteps' },
     false: { input: 'grayIn', out: 'binOut2', value: 'toBinValue', steps: 'grayToBinarySteps' }
   };
+  const editedConversions = new Set();
+
+  function clearConversion(toGray) {
+    editedConversions.add(toGray);
+    const ids = CONV[toGray];
+    $(ids.input).removeAttribute('aria-invalid');
+    $(ids.out).textContent = '';
+    $(ids.out).classList.remove('error');
+    $(ids.value).textContent = '';
+    $(ids.steps).replaceChildren();
+  }
 
   // 変換する。不正な入力はエラーを出し、計算過程と値も消す（前の結果を残さない）
   function runConvert(toGray) {
+    editedConversions.delete(toGray);
     const ids = CONV[toGray];
     const norm = G.normalizeBits($(ids.input).value);
     const out = $(ids.out);
@@ -757,6 +769,8 @@
   }
 
   function initConvert() {
+    $('binIn').addEventListener('input', () => clearConversion(true));
+    $('grayIn').addEventListener('input', () => clearConversion(false));
     $('toGray').addEventListener('click', () => runConvert(true));
     $('toBin').addEventListener('click', () => runConvert(false));
     $('binIn').addEventListener('keydown', (e) => e.key === 'Enter' && !e.isComposing && runConvert(true));
@@ -773,8 +787,10 @@
     }
     convDirty = false;
     for (const id of ['binHint', 'grayHint']) $(id).textContent = t('conv.hint', { max: G.MAX_BITS.toLocaleString('en-US') });
-    runConvert(true);
-    runConvert(false);
+    // 未確定の編集を言語切替やタブ移動で勝手に確定しない。
+    for (const direction of [true, false]) {
+      if (!editedConversions.has(direction)) runConvert(direction);
+    }
   }
 
   // ── しくみタブ ──
